@@ -15,7 +15,8 @@
 </head>
 <body>
     <h1>send to PC</h1>
-    <button id="guestBtn">ゲストとして試す</button>
+    <button id="guestBtn">ゲストログイン</button>
+    <button id="logoutBtn">ログアウト</button>
     <input type="text" id="memoInput" placeholder="メモを入力...">
     <button id="sendBtn">送信</button>
     
@@ -26,7 +27,8 @@
     <script type="module">
       import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
       import { getFirestore, collection, addDoc, query, orderBy, onSnapshot} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-      import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+      import { getAuth, signInAnonymously, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+      
       //firebase config
       const firebaseConfig = {
         apiKey: "AIzaSyAZtSoySo5kZf3SQddmIiwh3aXZexEasBA",
@@ -41,11 +43,12 @@
       const app = initializeApp(firebaseConfig);
       const db = getFirestore(app);
       const auth = getAuth(app);
-            onAuthStateChanged(auth, (user) => {
-      if (user) {
+      let unauth = null;
+      onAuthStateChanged(auth, (user) => {
+        const listDiv = document.getElementById("memolist");
+          if (user) {
             const q = query(collection(db, "memos"), orderBy("timestamp", "desc"));
-            onSnapshot(q, (snapshot) => {
-              const listDiv = document.getElementById("memolist");
+            unauth = onSnapshot(q, (snapshot) => {
               listDiv.innerHTML = "";
               snapshot.forEach((doc) => {
                 const data = doc.data();
@@ -64,9 +67,14 @@
                 listDiv.innerHTML += card;
                });
             });
-      } else {
-        console.log("ログイン待ちです");
-      }
+          } else {
+            console.log("ログイン待ちです");
+            if (unauth) {
+              unauth();
+              unauth = null;
+            }
+            listDiv.innerHTML = "<p style='text-align:center; color:#888;'>ログインしてください</p>";
+          }
       });
 
       // 送信ボタンを押したときの処理
@@ -91,6 +99,15 @@
         try {
           await signInAnonymously(auth);
           alert("sign in as a guest");
+        } catch (error) {
+        console.error("something wrong! :", error);
+        }
+      });
+      
+      document.getElementById("logoutBtn").addEventListener("click", async () => {
+        try {
+          await signOut(auth);
+          alert("sign out. goodbye");
         } catch (error) {
         console.error("something wrong! :", error);
         }
