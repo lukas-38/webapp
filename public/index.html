@@ -11,11 +11,11 @@
         .memo-card { border-bottom: 1px solid #ccc; padding: 10px 0; animation: fadein 0.5s; }
         .memo-time { font-size: 12px; color: #888; }
         .memo-text { font-size: 18px; word-break: break-all; }
-        @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
     </style>
 </head>
 <body>
     <h1>send to PC</h1>
+    <button id="guestBtn">ゲストとして試す</button>
     <input type="text" id="memoInput" placeholder="メモを入力...">
     <button id="sendBtn">送信</button>
     
@@ -24,11 +24,10 @@
     </div>
     
     <script type="module">
-      // 必要なFirebaseの機能をインポート
       import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
       import { getFirestore, collection, addDoc, query, orderBy, onSnapshot} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-
-      // ★ここにコンソールでコピーした設定を貼り付けます
+      import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+      //firebase config
       const firebaseConfig = {
         apiKey: "AIzaSyAZtSoySo5kZf3SQddmIiwh3aXZexEasBA",
         authDomain: "test-7ef43.firebaseapp.com",
@@ -37,10 +36,38 @@
         messagingSenderId: "378958723394",
         appId: "1:378958723394:web:2c9d9d39facd6ca61c70db"
       };
-
-      // Firebaseを初期化
+      
+      //initalize firebase
       const app = initializeApp(firebaseConfig);
       const db = getFirestore(app);
+      const auth = getAuth(app);
+            onAuthStateChanged(auth, (user) => {
+      if (user) {
+            const q = query(collection(db, "memos"), orderBy("timestamp", "desc"));
+            onSnapshot(q, (snapshot) => {
+              const listDiv = document.getElementById("memolist");
+              listDiv.innerHTML = "";
+              snapshot.forEach((doc) => {
+                const data = doc.data();
+                let timeString = "unknown";
+                if (data.timestamp){
+                  const date = data.timestamp.toDate();
+                  timeString = date.toLocaleString('ja-JP');
+                }
+                const card = `
+                  <div class="memo-card">
+                  <div class="memo-time">${timeString}</div>
+                  <div class="memo-text">${data.content}</div>
+                  <button class="delete-btn" data-id="${doc.id}" style="margin-top: 5px; color: red">delete</button>
+                  </div>
+                `;
+                listDiv.innerHTML += card;
+               });
+            });
+      } else {
+        console.log("ログイン待ちです");
+      }
+      });
 
       // 送信ボタンを押したときの処理
       document.getElementById("sendBtn").addEventListener("click", async () => {
@@ -59,25 +86,14 @@
           alert("send error");
         }
       });
-      const q = query(collection(db, "memos"), orderBy("timestamp", "desc"));
-      onSnapshot(q, (snapshot) => {
-        const listDiv = document.getElementById("memolist");
-        listDiv.innerHTML = "";
-        snapshot.forEach((doc) => {
-          const data = doc.data();
-          let timeString = "unknown";
-          if (data.timestamp){
-            const date = data.timestamp.toDate();
-            timeString = date.toLocaleString('ja-JP');
-          }
-          const card = `
-            <div class="memo-card">
-                <div class="memo-time">${timeString}</div>
-                <div class="memo-text">${data.content}</div>
-            </div>
-          `;
-          listDiv.innerHTML += card;
-        });
+      
+      document.getElementById("guestBtn").addEventListener("click", async () => {
+        try {
+          await signInAnonymously(auth);
+          alert("sign in as a guest");
+        } catch (error) {
+        console.error("something wrong! :", error);
+        }
       });
     </script>
 </body>
